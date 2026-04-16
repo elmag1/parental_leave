@@ -99,8 +99,8 @@ with st.container(border=True):
     section_heading("Salaries & shared days", "Household income and total SGI days pool.")
     c1, c2 = st.columns(2, gap="large")
     with c1:
-        salary_adam = st.number_input(f"{name_adam} — monthly salary (SEK)", min_value=0, value=58000, step=1000)
-        salary_amanda = st.number_input(f"{name_amanda} — monthly salary (SEK)", min_value=0, value=43000, step=1000)
+        salary_adam = st.number_input(f"{name_adam} — monthly salary (SEK)", min_value=0, value=50000, step=1000)
+        salary_amanda = st.number_input(f"{name_amanda} — monthly salary (SEK)", min_value=0, value=40000, step=1000)
         sgi_days_total = st.number_input("SGI days total (both parents)", min_value=0, value=390, step=1)
     with c2:
         amanda_leave_weeks = st.number_input(

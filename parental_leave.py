@@ -478,8 +478,8 @@ def compute_parental_leave(
 
 
 def parental_leave_with_plot(
-    salary_adam=58000,
-    salary_amanda=43000,
+    salary_adam=50000,
+    salary_amanda=40000,
     sgi_days_total=390,
     low_level_days_total=90,
     adam_parental_days_per_week_before_month_13=4,
