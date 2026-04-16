@@ -25,26 +25,160 @@ st.set_page_config(
 
 _STYLES = """
 <style>
-    .block-container { padding-top: 1.5rem; padding-bottom: 2.5rem; max-width: 1200px; }
-    h1 { font-weight: 700 !important; letter-spacing: -0.035em !important; line-height: 1.15 !important; }
+    @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+        --pl-red: #DC3E26;
+        --pl-blue: #81CAD6;
+        --pl-yellow: #EDCD44;
+        --pl-ink: #1a1a1a;
+        --pl-cream: #FFF8E8;
+    }
+
+    html, body, [data-testid="stAppViewContainer"] {
+        background: var(--pl-cream);
+    }
+
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
+        max-width: 1200px;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    h1 {
+        font-family: 'DM Serif Display', Georgia, serif !important;
+        font-weight: 400 !important;
+        font-size: 3.2rem !important;
+        line-height: 1.02 !important;
+        letter-spacing: -0.015em !important;
+        color: var(--pl-ink) !important;
+        margin-bottom: 0.2rem !important;
+    }
+    h1::after {
+        content: "";
+        display: block;
+        width: 72px;
+        height: 6px;
+        margin-top: 0.55rem;
+        background: linear-gradient(90deg, var(--pl-red) 0 33%, var(--pl-yellow) 33% 66%, var(--pl-blue) 66% 100%);
+        border-radius: 2px;
+    }
+    h2, h3 {
+        font-family: 'DM Serif Display', Georgia, serif !important;
+        font-weight: 400 !important;
+        color: var(--pl-ink) !important;
+        letter-spacing: -0.01em !important;
+    }
+
     [data-testid="stMainBlockContainer"] > div:first-child h1 {
         margin-bottom: 0.35rem;
     }
+
+    /* Card sections */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: var(--secondary-background-color);
-        border-radius: 12px;
-        padding: 0.15rem 0.5rem 0.85rem 0.5rem;
-        border: 1px solid rgba(15, 23, 42, 0.06);
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        background: #ffffff;
+        border-radius: 14px !important;
+        padding: 0.5rem 1rem 1rem 1.1rem !important;
+        border: 1px solid rgba(26, 26, 26, 0.10) !important;
+        box-shadow: 0 8px 22px -18px rgba(26, 26, 26, 0.25);
+        position: relative;
+        overflow: hidden;
+        transition: transform 120ms ease, box-shadow 140ms ease;
     }
-    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
-    [data-testid="stCaption"] { color: #64748b !important; }
+    div[data-testid="stVerticalBlockBorderWrapper"]::before {
+        content: "";
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        width: 5px;
+        background: linear-gradient(180deg,
+            var(--pl-red) 0%,
+            var(--pl-red) 40%,
+            var(--pl-yellow) 40%,
+            var(--pl-yellow) 70%,
+            var(--pl-blue) 70%,
+            var(--pl-blue) 100%);
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 26px -18px rgba(220, 62, 38, 0.35);
+    }
+
+    /* Section title — clean graphic label */
+    .section-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        font-family: 'Inter', sans-serif;
+        font-weight: 700;
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--pl-ink);
+        margin: 0.35rem 0 0.45rem 0;
+    }
+    .section-title .marker {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        background: var(--pl-red);
+        box-shadow: 0 0 0 3px rgba(220, 62, 38, 0.12);
+    }
+    .section-title .title-text { color: var(--pl-ink); }
+
+    /* Metrics */
+    [data-testid="stMetric"] {
+        background: #ffffff;
+        border: 1px solid rgba(26, 26, 26, 0.10);
+        border-radius: 12px;
+        padding: 0.65rem 0.95rem;
+        box-shadow: 0 6px 18px -16px rgba(26, 26, 26, 0.35);
+    }
+    [data-testid="stMetricValue"] {
+        font-variant-numeric: tabular-nums;
+        font-family: 'DM Serif Display', Georgia, serif !important;
+        font-weight: 400 !important;
+        color: var(--pl-ink) !important;
+    }
+    [data-testid="stMetricLabel"] p {
+        color: var(--pl-red) !important;
+        font-weight: 700 !important;
+        font-size: 0.72rem !important;
+        letter-spacing: 0.12em !important;
+        text-transform: uppercase !important;
+    }
+
+    [data-testid="stCaption"] { color: #5a5a5a !important; }
+
+    input, textarea, .stNumberInput input, .stTextInput input {
+        border-radius: 8px !important;
+    }
+    .stNumberInput [data-baseweb="input"], .stTextInput [data-baseweb="input"] {
+        border-radius: 8px !important;
+    }
+
+    [data-testid="stSegmentedControl"] button {
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+    }
+
+    hr { border-color: rgba(26, 26, 26, 0.10) !important; }
+
+    [data-testid="stDataFrame"] thead tr th {
+        background: var(--pl-cream) !important;
+        color: var(--pl-ink) !important;
+        font-weight: 700 !important;
+    }
 </style>
 """
 st.markdown(_STYLES, unsafe_allow_html=True)
 
 def section_heading(title: str, subtitle: str | None = None) -> None:
-    st.markdown(f"**{title}**")
+    st.markdown(
+        f'<div class="section-title"><span class="marker"></span>'
+        f'<span class="title-text">{title}</span></div>',
+        unsafe_allow_html=True,
+    )
     if subtitle:
         st.caption(subtitle)
 
@@ -96,7 +230,10 @@ default_amanda_dpw = round(
 
 
 with st.container(border=True):
-    section_heading("Salaries & shared days", "Household income and total SGI days pool.")
+    section_heading(
+        "Salaries & shared days",
+        "Household income and total SGI days pool.",
+    )
     c1, c2 = st.columns(2, gap="large")
     with c1:
         salary_adam = st.number_input(f"{name_adam} — monthly salary (SEK)", min_value=0, value=50000, step=1000)
@@ -398,14 +535,19 @@ with st.container(border=True):
     )
 
 m1, m2, m3, m4 = st.columns(4, gap="small")
+_avg_weekly_total = summary.get("Average Weekly total income")
+_avg_monthly_total = (
+    float(_avg_weekly_total) * WEEKS_PER_MONTH
+    if isinstance(_avg_weekly_total, (int, float))
+    else None
+)
 metric_specs = [
-    (m1, "Usual weekly income", "Usual weekly income", "SEK/wk baseline (monthly × 12/52)"),
-    (m2, "Avg. household (period)", "Average Weekly total income", "SEK/wk including salaries"),
-    (m3, "Total household (period)", "Total Household Income in total", "Sum over weeks"),
-    (m4, f"{name_amanda} days/week", f"{name_amanda} avg. parental days/week", "Implied average"),
+    (m1, "Usual monthly income", summary.get("Usual monthly income"), "SEK/month baseline"),
+    (m2, "Avg. household / month (period)", _avg_monthly_total, "SEK/month including salaries"),
+    (m3, "Total household (period)", summary.get("Total Household Income in total"), "Sum over weeks"),
+    (m4, f"{name_amanda} days/week", summary.get(f"{name_amanda} avg. parental days/week"), "Implied average"),
 ]
-for col, label, key, hint in metric_specs:
-    val = summary.get(key)
+for col, label, val, hint in metric_specs:
     if isinstance(val, float):
         disp = f"{val:,.0f}" if val == int(val) else f"{val:,.2f}"
     elif isinstance(val, int):
@@ -480,7 +622,7 @@ _base = alt.Chart(long_df).encode(
     color=alt.Color(
         "Series:N",
         legend=alt.Legend(title=None, orient="top"),
-        scale=alt.Scale(range=["#0d9488", "#ea580c"]),
+        scale=alt.Scale(range=["#81CAD6", "#DC3E26"]),
     ),
     tooltip=[
         alt.Tooltip("Month:Q", title="Month"),
@@ -496,7 +638,7 @@ if _leave_end_month is not None and _months and _leave_end_month < _months[-1]:
     _rule_df = pd.DataFrame({"x": [_leave_end_month + 0.5]})
     _rule = (
         alt.Chart(_rule_df)
-        .mark_rule(color="#94a3b8", strokeDash=[4, 4])
+        .mark_rule(color="#1a1a1a", strokeDash=[4, 4], opacity=0.5)
         .encode(x="x:Q")
     )
     _income_chart = _income_chart + _rule
