@@ -142,42 +142,64 @@ def compute_parental_leave(
     amanda_sgi_planned_input = sgi_days_amanda
 
     weeks_elapsed_first_year = max(0, min(weeks_elapsed_first_year, WEEKS_IN_FIRST_YEAR))
-    amanda_leave_weeks_remaining = max(0, amanda_leave_weeks - weeks_elapsed_first_year)
+
+    amanda_pre13_weeks_total = min(amanda_leave_weeks, WEEKS_IN_FIRST_YEAR)
+    amanda_post13_weeks_total = max(0, amanda_leave_weeks - WEEKS_IN_FIRST_YEAR)
+    amanda_pre13_weeks_remaining = max(0, amanda_pre13_weeks_total - weeks_elapsed_first_year)
+    amanda_post13_weeks_remaining = amanda_post13_weeks_total
+    amanda_leave_weeks_remaining = amanda_pre13_weeks_remaining + amanda_post13_weeks_remaining
+
     adam_year1_weeks_total = max(0, WEEKS_IN_FIRST_YEAR - amanda_leave_weeks)
     adam_pre13_weeks_elapsed = max(0, weeks_elapsed_first_year - amanda_leave_weeks)
     weeks_adam_parental_before_month_13 = max(0, adam_year1_weeks_total - adam_pre13_weeks_elapsed)
 
     sgi_days_source = "direct"
     if amanda_parental_days_per_week is not None:
-        sgi_days_amanda = sgi_days_amanda_from_days_per_week(
-            amanda_parental_days_per_week, amanda_leave_weeks_remaining
+        amanda_pre13_sgi_days = sgi_days_amanda_from_days_per_week(
+            amanda_parental_days_per_week, amanda_pre13_weeks_remaining
         )
         sgi_days_source = "from_days_per_week"
     else:
-        if amanda_leave_weeks > 0:
-            sgi_days_amanda = int(
-                round(amanda_sgi_planned_input * (amanda_leave_weeks_remaining / amanda_leave_weeks))
+        if amanda_pre13_weeks_total > 0:
+            amanda_pre13_sgi_days = int(
+                round(amanda_sgi_planned_input * (amanda_pre13_weeks_remaining / amanda_pre13_weeks_total))
             )
         else:
-            sgi_days_amanda = 0
+            amanda_pre13_sgi_days = 0
 
-    sgi_days_amanda = max(0, sgi_days_amanda - amanda_parental_days_already_used)
+    amanda_pre13_sgi_days = max(0, amanda_pre13_sgi_days - amanda_parental_days_already_used)
 
-    am_max_days = amanda_leave_weeks_remaining * 7
-    if amanda_leave_weeks_remaining > 0 and sgi_days_amanda > am_max_days:
+    am_pre13_max_days = amanda_pre13_weeks_remaining * 7
+    if amanda_pre13_weeks_remaining > 0 and amanda_pre13_sgi_days > am_pre13_max_days:
         logging.warning(
-            "Nr of SGI days more than 7/week across %s's remaining leave; capping to %s",
+            "Nr of SGI days more than 7/week across %s's pre–month-13 leave; capping to %s",
             name_amanda,
-            am_max_days,
+            am_pre13_max_days,
         )
-        sgi_days_amanda = am_max_days
+        amanda_pre13_sgi_days = am_pre13_max_days
 
-    if amanda_leave_weeks_remaining <= 0:
-        amanda_days_per_week_avg = 0.0
-        amanda_weekly_income: list[float] = []
+    amanda_post13_sgi_days = DAYS_PER_WEEK_FULL_TIME * amanda_post13_weeks_remaining
+
+    sgi_days_amanda = amanda_pre13_sgi_days + amanda_post13_sgi_days
+
+    if amanda_pre13_weeks_remaining > 0:
+        amanda_pre13_dpw = amanda_pre13_sgi_days / amanda_pre13_weeks_remaining
+        amanda_pre13_weekly_income: list[float] = (
+            [amanda_daily * amanda_pre13_dpw] * amanda_pre13_weeks_remaining
+        )
     else:
+        amanda_pre13_dpw = 0.0
+        amanda_pre13_weekly_income = []
+
+    amanda_post13_weekly_income: list[float] = (
+        [amanda_daily * DAYS_PER_WEEK_FULL_TIME] * amanda_post13_weeks_remaining
+    )
+    amanda_weekly_income: list[float] = amanda_pre13_weekly_income + amanda_post13_weekly_income
+
+    if amanda_leave_weeks_remaining > 0:
         amanda_days_per_week_avg = sgi_days_amanda / amanda_leave_weeks_remaining
-        amanda_weekly_income = [amanda_daily * amanda_days_per_week_avg] * amanda_leave_weeks_remaining
+    else:
+        amanda_days_per_week_avg = 0.0
 
     implied_days_per_week = amanda_days_per_week_avg
 
@@ -251,29 +273,32 @@ def compute_parental_leave(
     double_benefit_value = adam_daily * double_days
     total_parental_household = sum(weekly_income) + double_benefit_value
 
+    adam_parental_received_excl_double = sum(adam_weekly_income_part) + sum(adam_weekly_income_full)
+    amanda_parental_received_excl_double = sum(amanda_weekly_income)
+
     adam_salary_period = adam_weekly_salary * amanda_weeks
     amanda_salary_period = amanda_weekly_salary * (adam_pre13_weeks + adam_full_weeks)
     total_labor_period = adam_salary_period + amanda_salary_period
-    reference_earned_plus_parental = total_labor_period + total_parental_household
 
+    total_regular_salary = salary_adam + salary_amanda
     if fair_split_mode == "equal":
         adam_share_normal = 0.5
         amanda_share_normal = 0.5
-        double_share_adam = 0.5
-        fair_split_label = "50 / 50 (equal split of combined pool)"
-    elif total_labor_period > 0:
-        adam_share_normal = adam_salary_period / total_labor_period
-        amanda_share_normal = amanda_salary_period / total_labor_period
-        double_share_adam = adam_share_normal
-        fair_split_label = "By share of earned income in period (applied to full pool)"
+        fair_split_label = "50 / 50 (equal split of earned + parental, excluding double days)"
+    elif total_regular_salary > 0:
+        adam_share_normal = salary_adam / total_regular_salary
+        amanda_share_normal = salary_amanda / total_regular_salary
+        fair_split_label = "By share of regular monthly salary (applied to earned + parental, excluding double days)"
     else:
         adam_share_normal = 0.5
         amanda_share_normal = 0.5
-        double_share_adam = 0.5
-        fair_split_label = "50 / 50 (no period labour — fallback)"
+        fair_split_label = "50 / 50 (no salary set — fallback)"
 
-    adam_total_cash = sum(adam_cash_weekly) + double_benefit_value * double_share_adam
-    amanda_total_cash = sum(amanda_cash_weekly) + double_benefit_value * (1.0 - double_share_adam)
+    adam_parental_received_total = adam_parental_received_excl_double
+    amanda_parental_received_total = amanda_parental_received_excl_double
+
+    adam_total_cash = sum(adam_cash_weekly)
+    amanda_total_cash = sum(amanda_cash_weekly)
 
     pool_total = adam_total_cash + amanda_total_cash
     adam_target = pool_total * adam_share_normal
@@ -289,6 +314,7 @@ def compute_parental_leave(
 
     timeline: list[dict[str, Any]] = []
     n = len(weekly_income)
+    amanda_pre13_end = amanda_pre13_weeks_remaining
     amanda_end = amanda_weeks
     adam_pre_end = amanda_weeks + adam_pre13_weeks
     for i in range(n):
@@ -296,19 +322,34 @@ def compute_parental_leave(
         parental = weekly_income[i]
         household = complete_household_income[i]
         approx_month = int((i) / WEEKS_PER_MONTH) + 1
-        if amanda_weeks > 0 and week <= amanda_end:
+        if amanda_pre13_weeks_remaining > 0 and week <= amanda_pre13_end:
             phase = (
-                f"{name_amanda}: parental benefit (~{implied_days_per_week:.2f} days/week avg.; "
-                f"{name_adam} works full salary)"
+                f"{name_amanda}: parental benefit before month 13 at "
+                f"~{amanda_pre13_dpw:.2f} days/week ({name_adam} works full salary)"
             )
-            leave_focus = f"{name_amanda} on parental leave (~{implied_days_per_week:.1f} d/wk)"
+            leave_focus = (
+                f"{name_amanda} on parental leave (pre–month 13; ~{amanda_pre13_dpw:.1f} d/wk)"
+            )
+            salary_note = f"{name_adam} salary {adam_weekly_salary:,.0f} SEK/wk"
+        elif amanda_post13_weeks_remaining > 0 and week <= amanda_end:
+            phase = (
+                f"{name_amanda}: parental benefit from month 13 at 5 days/week "
+                f"({name_adam} works full salary)"
+            )
+            leave_focus = (
+                f"{name_amanda} on parental leave (5 d/wk from month 13 in this model)"
+            )
             salary_note = f"{name_adam} salary {adam_weekly_salary:,.0f} SEK/wk"
         elif week <= adam_pre_end:
             phase = (
-                f"{name_adam}: parental benefit before month 13 — not yet 5 days/week in this model "
+                f"{name_adam}: parental benefit before month 13 at "
+                f"{adam_parental_days_per_week_before_month_13} day(s)/week "
                 f"({name_amanda} works full salary)"
             )
-            leave_focus = f"{name_adam} on parental leave (pre–month 13; before full 5 d/wk segment)"
+            leave_focus = (
+                f"{name_adam} on parental leave (pre–month 13; "
+                f"{adam_parental_days_per_week_before_month_13} d/wk)"
+            )
             salary_note = f"{name_amanda} salary {amanda_weekly_salary:,.0f} SEK/wk"
         else:
             phase = (
@@ -382,13 +423,19 @@ def compute_parental_leave(
         "Average Weekly total income": avg_total_income,
         "Usual weekly income": round(adam_weekly_salary + amanda_weekly_salary, 2),
         "Usual monthly income": salary_adam + salary_amanda,
+        f"{name_adam} weekly salary (SEK)": round(adam_weekly_salary, 2),
+        f"{name_amanda} weekly salary (SEK)": round(amanda_weekly_salary, 2),
         f"{name_amanda} avg. parental days/week": round(implied_days_per_week, 2),
         "Weeks elapsed (baby in year 1)": weeks_elapsed_first_year,
         f"{name_amanda} leave — planned weeks (total)": amanda_leave_weeks,
         f"{name_amanda} leave — weeks remaining (forward)": amanda_leave_weeks_remaining,
+        f"{name_amanda} weeks at pre–month-13 rate (forward)": amanda_pre13_weeks_remaining,
+        f"{name_amanda} weeks at post–month-13 rate (5 d/wk, auto)": amanda_post13_weeks_remaining,
         f"{name_adam} weeks at pre–month-13 rate (forward)": weeks_adam_parental_before_month_13,
         f"{name_adam} weeks at post–month-13 rate (5 d/wk)": adam_full_weeks,
-        f"{name_amanda} SGI Days": sgi_days_amanda,
+        f"{name_amanda} SGI Days (total: pre + post–month 13)": sgi_days_amanda,
+        f"{name_amanda} SGI days (before month 13)": int(round(amanda_pre13_sgi_days)),
+        f"{name_amanda} SGI days (from month 13, 5 d/wk auto)": int(round(amanda_post13_sgi_days)),
         f"{name_adam} SGI days (before month 13)": round(adam_sgi_days_pre_month_13),
         f"{name_adam} SGI days available (from month 13, 5 d/wk)": round(adam_remaining_days),
         f"{name_adam} SGI days actually used (from month 13)": round(adam_remaining_days - saved_sgi_days),
@@ -409,8 +456,11 @@ def compute_parental_leave(
         f"{name_amanda} fair share (%)": round(100 * amanda_share_normal, 2),
         f"Earned income (period, SEK) — {name_adam}": round(adam_salary_period),
         f"Earned income (period, SEK) — {name_amanda}": round(amanda_salary_period),
+        f"Parental benefit received (period, SEK) — {name_adam}": round(adam_parental_received_total),
+        f"Parental benefit received (period, SEK) — {name_amanda}": round(amanda_parental_received_total),
         "Parental benefit (period, SEK) — household": round(total_parental_household),
-        "Reference total (earned + parental, SEK)": round(reference_earned_plus_parental),
+        "Double-day benefit (household, SEK; excluded from fair split)": round(double_benefit_value),
+        "Reference total for fair split (earned + parental excl. double days, SEK)": round(pool_total),
         f"{name_adam} total cash (model period)": round(adam_total_cash),
         f"{name_amanda} total cash (model period)": round(amanda_total_cash),
         f"Fair share for {name_adam} (SEK)": round(adam_target),
@@ -436,9 +486,14 @@ def compute_parental_leave(
             "amanda_share_normal": amanda_share_normal,
             "adam_salary_period": adam_salary_period,
             "amanda_salary_period": amanda_salary_period,
+            "adam_weekly_salary": adam_weekly_salary,
+            "amanda_weekly_salary": amanda_weekly_salary,
+            "adam_parental_received": adam_parental_received_total,
+            "amanda_parental_received": amanda_parental_received_total,
             "total_parental_household": total_parental_household,
+            "double_benefit_household": double_benefit_value,
             "total_labor_period": total_labor_period,
-            "reference_earned_plus_parental": reference_earned_plus_parental,
+            "reference_earned_plus_parental": pool_total,
             "adam_total_cash": adam_total_cash,
             "amanda_total_cash": amanda_total_cash,
             "pool_total": pool_total,
@@ -446,8 +501,6 @@ def compute_parental_leave(
             "amanda_target": amanda_target,
             "transfer_from_adam_to_amanda": transfer_from_adam_to_amanda,
             "settlement_note": settlement_note,
-            "double_benefit_allocated_adam": double_benefit_value * double_share_adam,
-            "double_benefit_allocated_amanda": double_benefit_value * (1.0 - double_share_adam),
         },
         "internals": {
             "adam_sgi_days_pre_month_13": adam_sgi_days_pre_month_13,
@@ -463,6 +516,11 @@ def compute_parental_leave(
             "amanda_leave_weeks_planned": amanda_leave_weeks,
             "weeks_elapsed_first_year": weeks_elapsed_first_year,
             "amanda_leave_weeks_remaining": amanda_leave_weeks_remaining,
+            "amanda_pre13_weeks_remaining": amanda_pre13_weeks_remaining,
+            "amanda_post13_weeks_remaining": amanda_post13_weeks_remaining,
+            "amanda_pre13_sgi_days": int(round(amanda_pre13_sgi_days)),
+            "amanda_post13_sgi_days": int(round(amanda_post13_sgi_days)),
+            "amanda_pre13_days_per_week": round(amanda_pre13_dpw, 4),
             "weeks_adam_parental_before_month_13": weeks_adam_parental_before_month_13,
             "adam_weeks_post_month_13_full_rate": adam_full_weeks,
             "amanda_parental_days_per_week_input": amanda_parental_days_per_week,

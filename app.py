@@ -183,24 +183,19 @@ def section_heading(title: str, subtitle: str | None = None) -> None:
         st.caption(subtitle)
 
 
-_title_slot = st.empty()
+PAGE_TITLE = "Parental leave calculator"
+st.title(PAGE_TITLE)
 _caption_slot = st.empty()
 
 with st.container(border=True):
     section_heading(
         "Couple",
-        "Set the names and an optional title — everything below adapts to these.",
+        "Set the names — everything below adapts to these.",
     )
-    c_title, c_a, c_b = st.columns([2, 1, 1], gap="large")
-    with c_title:
-        couple_title = st.text_input(
-            "Couple / household title",
-            value="Parental leave calculator",
-            help="Shown as the page heading.",
-        )
+    c_a, c_b = st.columns(2, gap="large")
     with c_a:
         name_adam = st.text_input(
-            "Name — Parent A",
+            "Name — Parent Taking Second Leave",
             value="Adam",
             help=(
                 "The parent who takes the post–month-13 full-rate leave in this model "
@@ -209,16 +204,14 @@ with st.container(border=True):
         )
     with c_b:
         name_amanda = st.text_input(
-            "Name — Parent B",
+            "Name — Parent Taking First Leave",
             value="Amanda",
             help="The parent on leave in year 1 (typically the birth parent).",
         )
 
 name_adam = (name_adam or "Adam").strip() or "Adam"
 name_amanda = (name_amanda or "Amanda").strip() or "Amanda"
-couple_title = (couple_title or "Parental leave calculator").strip() or "Parental leave calculator"
 
-_title_slot.title(couple_title)
 _caption_slot.caption(
     "Estimate weekly parental benefit and household cash flow. "
     f"{name_amanda}’s intensity is easiest to set as average parental-benefit days per week."
@@ -241,14 +234,16 @@ with st.container(border=True):
         sgi_days_total = st.number_input("SGI days total (both parents)", min_value=0, value=390, step=1)
     with c2:
         amanda_leave_weeks = st.number_input(
-            f"{name_amanda} — weeks on leave (baby’s first year)",
+            f"{name_amanda} — total weeks on leave",
             min_value=1,
             max_value=104,
             value=AMANDA_LEAVE_WEEKS_DEFAULT,
             step=1,
             help=(
-                f"In the baby’s first {WEEKS_IN_FIRST_YEAR} weeks, {name_adam}’s weeks at the pre–month-13 rate "
-                f"are computed as {WEEKS_IN_FIRST_YEAR} minus this value."
+                f"Can extend past month 12. Up to {WEEKS_IN_FIRST_YEAR} weeks fall in baby’s first year — "
+                f"{name_adam}’s pre–month-13 weeks are {WEEKS_IN_FIRST_YEAR} minus this value (floored at 0). "
+                f"Any weeks beyond {WEEKS_IN_FIRST_YEAR} simply consume more of the shared SGI pool, "
+                f"shrinking {name_adam}’s post–month-13 days."
             ),
         )
         double_days = st.number_input("Double days (shared)", min_value=0, value=20, step=1)
@@ -297,61 +292,106 @@ with st.container(border=True):
 with st.container(border=True):
     section_heading(
         f"{name_adam} before month 13",
-        f"Full 5 parental-benefit days/week starts from month 13. How long {name_adam} uses this lower rate "
-        f"in year 1 is **{WEEKS_IN_FIRST_YEAR} − {name_amanda}’s leave weeks** (shown below after you set inputs).",
+        f"Set how intensively {name_adam} draws parental benefit in the year-1 segment "
+        f"(up to a full 5 days/week — same rate the post–month-13 segment uses). "
+        f"How long {name_adam} uses this rate in year 1 is **{WEEKS_IN_FIRST_YEAR} − {name_amanda}’s leave weeks** "
+        f"(shown below after you set inputs).",
     )
     adam_dpw_pre_m13 = st.number_input(
         f"{name_adam} — parental benefit days per week (before month 13)",
         min_value=0,
+        max_value=5,
         value=4,
         step=1,
         help=(
             f"SGI days for this segment = days/week × weeks remaining in year 1 after {name_amanda}’s leave "
-            f"(max {WEEKS_IN_FIRST_YEAR} − {name_amanda} weeks)."
+            f"(max {WEEKS_IN_FIRST_YEAR} − {name_amanda} weeks). "
+            f"Set to 5 to take a full week, matching the post–month-13 rate."
         ),
     )
-    st.caption(
-        f"Year 1: {name_adam} at this rate for **{max(0, WEEKS_IN_FIRST_YEAR - amanda_leave_weeks)}** weeks "
-        f"({WEEKS_IN_FIRST_YEAR} weeks − **{amanda_leave_weeks}** {name_amanda} weeks)."
-    )
+    _adam_pre13_weeks_preview = max(0, WEEKS_IN_FIRST_YEAR - amanda_leave_weeks)
+    if _adam_pre13_weeks_preview == 0 and amanda_leave_weeks >= WEEKS_IN_FIRST_YEAR:
+        st.caption(
+            f"{name_amanda}’s {amanda_leave_weeks} leave weeks already cover all of year 1, so "
+            f"{name_adam} has **0** weeks at the pre–month-13 rate. This setting has no effect; "
+            f"{name_adam}’s remaining SGI days (if any) are taken at 5 d/wk from month 13."
+        )
+    else:
+        st.caption(
+            f"Year 1: {name_adam} at this rate for **{_adam_pre13_weeks_preview}** weeks "
+            f"({WEEKS_IN_FIRST_YEAR} weeks − **{amanda_leave_weeks}** {name_amanda} weeks)."
+        )
 
 with st.container(border=True):
-    section_heading(f"{name_amanda}’s parental benefit intensity")
+    section_heading(
+        f"{name_amanda}’s parental benefit intensity",
+        f"Sets the rate during {name_amanda}’s **pre–month-13** weeks. "
+        f"Any leave weeks past week {WEEKS_IN_FIRST_YEAR} are automatically at 5 d/wk "
+        f"(same rule as {name_adam}’s post–month-13 segment) and draw from the shared SGI pool.",
+    )
     amanda_input_mode = st.segmented_control(
-        f"How should {name_amanda}’s days be set?",
+        f"How should {name_amanda}’s pre–month-13 days be set?",
         options=(
             "Average days per week",
             "Total SGI days",
         ),
         default="Average days per week",
     )
+    _amanda_pre13_weeks_preview = min(amanda_leave_weeks, WEEKS_IN_FIRST_YEAR)
+    _amanda_post13_weeks_preview = max(0, amanda_leave_weeks - WEEKS_IN_FIRST_YEAR)
     if amanda_input_mode == "Average days per week":
         amanda_parental_days_per_week = st.number_input(
-            "Parental benefit days per week (average over her leave weeks)",
+            f"Parental benefit days per week (avg over {name_amanda}’s pre–month-13 weeks)",
             min_value=0.0,
             max_value=7.0,
             value=float(default_amanda_dpw),
             step=0.25,
             help=(
                 "e.g. 5 = full weekdays on benefit, 2.5 ≈ half. "
-                "Total SGI days = days/week × leave weeks."
+                f"Pre–month-13 SGI days = this × pre-13 weeks. "
+                f"Post–month-13 weeks add 5 × post-13 weeks automatically."
             ),
         )
         sgi_days_amanda = SGI_DAYS_AMANDA
         amanda_dpw_param = amanda_parental_days_per_week
-        st.caption(f"Total {name_amanda} SGI days follow from the formula above — see the summary table.")
+        if _amanda_post13_weeks_preview > 0:
+            _auto_post13_days = 5 * _amanda_post13_weeks_preview
+            st.caption(
+                f"Pre–month-13: ~{amanda_parental_days_per_week:.2f} d/wk × "
+                f"**{_amanda_pre13_weeks_preview}** weeks. "
+                f"Post–month-13 (auto 5 d/wk): **{_amanda_post13_weeks_preview}** weeks "
+                f"= **{_auto_post13_days}** SGI days drawn from the shared pool."
+            )
+        else:
+            st.caption(f"Total {name_amanda} SGI days follow from the formula above — see the summary table.")
     else:
         sgi_days_amanda = st.number_input(
-            f"{name_amanda} — SGI days used",
+            f"{name_amanda} — SGI days used (pre–month 13)",
             min_value=0,
             value=SGI_DAYS_AMANDA,
             step=1,
+            help=(
+                f"SGI days for {name_amanda}’s pre–month-13 segment only. "
+                f"Any post–month-13 weeks add 5 d/wk on top automatically."
+            ),
         )
         amanda_dpw_param = None
-        implied = amanda_days_per_week_from_sgi_days(sgi_days_amanda, amanda_leave_weeks)
-        st.caption(
-            f"Implied average: **{implied:.2f}** parental-benefit days/week over {amanda_leave_weeks} weeks."
+        implied_pre13 = amanda_days_per_week_from_sgi_days(
+            sgi_days_amanda, _amanda_pre13_weeks_preview
         )
+        if _amanda_post13_weeks_preview > 0:
+            _auto_post13_days = 5 * _amanda_post13_weeks_preview
+            st.caption(
+                f"Pre–month-13 implied avg: **{implied_pre13:.2f}** d/wk over "
+                f"{_amanda_pre13_weeks_preview} weeks. "
+                f"Post–month-13 (auto 5 d/wk): **{_amanda_post13_weeks_preview}** weeks "
+                f"= **{_auto_post13_days}** SGI days drawn from the shared pool."
+            )
+        else:
+            st.caption(
+                f"Implied average: **{implied_pre13:.2f}** parental-benefit days/week "
+                f"over {_amanda_pre13_weeks_preview} weeks."
+            )
 
 with st.container(border=True):
     section_heading(
@@ -427,20 +467,6 @@ with st.container(border=True):
 
 with st.container(border=True):
     section_heading(
-        "Post-leave preview (visual bookend)",
-        "Show a few weeks after leave ends with both parents back on full salary. These weeks "
-        "appear in the chart and table but are **excluded** from averages, totals, and fair split.",
-    )
-    post_leave_weeks = st.number_input(
-        "Post-leave weeks to show",
-        min_value=0,
-        max_value=26,
-        value=int(round(WEEKS_PER_MONTH)),
-        step=1,
-    )
-
-with st.container(border=True):
-    section_heading(
         "Fair split (optional)",
         "The **combined pool** is salary earned in the simulation period plus all parental-benefit cash "
         "(including double days). Choose how to set each person’s **fair percentage** of that pool.",
@@ -448,13 +474,16 @@ with st.container(border=True):
     fair_split_choice = st.segmented_control(
         "Fair share of combined pool (earned income + parental)",
         options=(
-            "By share of earned income",
+            "By share of regular salary",
             "50 / 50",
         ),
-        default="By share of earned income",
+        default="By share of regular salary",
         help=(
-            f"**By earned income:** each person’s share of period salary ({name_adam} vs {name_amanda}) sets the % applied "
-            "to the **entire** pool (earnings + parental). **50/50:** split the pool equally."
+            f"**By regular salary:** each person’s share of regular monthly salary "
+            f"({name_adam} vs {name_amanda}) sets the % applied to the fair-split pool "
+            "(salary while working + parental benefit, **excluding double days**). "
+            "Independent of how many weeks each is on leave. "
+            "**50/50:** split the pool equally."
         ),
     )
 fair_split_mode = "equal" if fair_split_choice == "50 / 50" else "earnings"
@@ -471,7 +500,6 @@ data = compute_parental_leave(
     double_days=double_days,
     adam_capping_weeks=adam_capping_param,
     adam_saved_sgi_days=adam_saved_sgi_days_param,
-    post_leave_weeks=int(post_leave_weeks),
     weeks_elapsed_first_year=weeks_elapsed_first_year,
     amanda_parental_days_already_used=amanda_parental_days_already_used,
     adam_parental_days_already_used=adam_parental_days_already_used,
@@ -494,7 +522,7 @@ with st.container(border=True):
     section_heading(
         "Fair split results",
         fs.get("fair_split_label", "")
-        + " Combined pool = each person’s attributed cash (parental + salary in the model); "
+        + " Combined pool = each person’s attributed cash (salary while working + parental benefit, excluding double days); "
         "targets apply the chosen % to that pool.",
     )
     p1, p2, p3 = st.columns(3, gap="small")
@@ -503,8 +531,8 @@ with st.container(border=True):
             f"{name_adam}’s fair %",
             f"{100 * fs['adam_share_normal']:.1f}%",
             help=(
-                "Share of **period earned income** when mode is “By share of earned income”; "
-                "otherwise 50%. Applied to the **full** pool (earnings + parental)."
+                "Share of **regular monthly salary** when mode is “By share of regular salary”; "
+                "otherwise 50%. Applied to the fair-split pool (earnings + parental, excluding double days)."
             ),
         )
     with p2:
@@ -525,13 +553,27 @@ with st.container(border=True):
         )
     st.caption(fs["settlement_note"])
     st.caption(
-        f"Reference (earned + parental): **{fs['reference_earned_plus_parental']:,.0f} SEK** · "
-        f"Earned in period: {name_adam} {fs['adam_salary_period']:,.0f} SEK, "
-        f"{name_amanda} {fs['amanda_salary_period']:,.0f} SEK · "
-        f"Parental (household): {fs['total_parental_household']:,.0f} SEK · "
-        f"Attributed cash: {name_adam} {fs['adam_total_cash']:,.0f} SEK (fair {fs['adam_target']:,.0f}) · "
-        f"{name_amanda} {fs['amanda_total_cash']:,.0f} SEK (fair {fs['amanda_target']:,.0f}). "
-        "Double days follow the same rule as the fair-split mode."
+        f"**Weekly salary** — {name_adam}: {fs['adam_weekly_salary']:,.0f} SEK/wk, "
+        f"{name_amanda}: {fs['amanda_weekly_salary']:,.0f} SEK/wk."
+    )
+    st.caption(
+        f"**Earned in period** (salary while working) — "
+        f"{name_adam}: {fs['adam_salary_period']:,.0f} SEK, "
+        f"{name_amanda}: {fs['amanda_salary_period']:,.0f} SEK."
+    )
+    st.caption(
+        f"**Parental benefit received** (excluding double days) — "
+        f"{name_adam}: {fs['adam_parental_received']:,.0f} SEK, "
+        f"{name_amanda}: {fs['amanda_parental_received']:,.0f} SEK · "
+        f"Household total incl. double days: {fs['total_parental_household']:,.0f} SEK "
+        f"(double days: {fs['double_benefit_household']:,.0f} SEK)."
+    )
+    st.caption(
+        f"**Attributed cash** (= earned + parental received) — "
+        f"{name_adam}: {fs['adam_total_cash']:,.0f} SEK (fair {fs['adam_target']:,.0f}) · "
+        f"{name_amanda}: {fs['amanda_total_cash']:,.0f} SEK (fair {fs['amanda_target']:,.0f}). "
+        f"Reference total for fair split: **{fs['reference_earned_plus_parental']:,.0f} SEK**. "
+        "Double days are shown for household context but excluded from the transfer calculation."
     )
 
 m1, m2, m3, m4 = st.columns(4, gap="small")
@@ -562,10 +604,15 @@ _FAIR_FIRST_KEYS = (
     "Fair split mode",
     f"{name_adam} fair share (%)",
     f"{name_amanda} fair share (%)",
+    f"{name_adam} weekly salary (SEK)",
+    f"{name_amanda} weekly salary (SEK)",
     f"Earned income (period, SEK) — {name_adam}",
     f"Earned income (period, SEK) — {name_amanda}",
+    f"Parental benefit received (period, SEK) — {name_adam}",
+    f"Parental benefit received (period, SEK) — {name_amanda}",
     "Parental benefit (period, SEK) — household",
-    "Reference total (earned + parental, SEK)",
+    "Double-day benefit (household, SEK; excluded from fair split)",
+    "Reference total for fair split (earned + parental excl. double days, SEK)",
     f"{name_adam} total cash (model period)",
     f"{name_amanda} total cash (model period)",
     f"Fair share for {name_adam} (SEK)",
